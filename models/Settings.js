@@ -1,10 +1,76 @@
 const mongoose = require("mongoose");
 
-const SettingsSchema = new mongoose.Schema({
-  platformEnabled: {
-    type: Boolean,
-    default: true
-  }
-});
 
-module.exports = mongoose.model("Settings", SettingsSchema);
+
+// ==================================================
+// SETTINGS SCHEMA
+// ==================================================
+
+const SettingSchema =
+  new mongoose.Schema(
+
+    {
+
+      platformName: {
+
+        type: String,
+
+        default:
+          "Student Marketplace",
+
+      },
+
+
+
+      contactEmail: {
+
+        type: String,
+
+        default:
+          "admin@gmail.com",
+
+      },
+
+
+
+      maintenanceMode: {
+
+        type: Boolean,
+
+        default: false,
+
+      },
+
+
+
+      allowRegistration: {
+
+        type: Boolean,
+
+        default: true,
+
+      },
+
+    },
+
+    {
+
+      timestamps: true,
+
+    }
+
+  );
+
+
+
+// ==================================================
+// EXPORT MODEL
+// ==================================================
+
+module.exports = mongoose.model(
+
+  "Setting",
+
+  SettingSchema
+
+);

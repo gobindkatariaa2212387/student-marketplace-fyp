@@ -1,22 +1,113 @@
 const mongoose = require("mongoose");
 
 
-const profileSchema = new mongoose.Schema({
-    
-  user: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
-    required: true
-  },
-  
-  name: String,
-  bio: String,
-  skills: [String],
-  profileImage: String,
-  isPublic: {
-  type: Boolean,
-  default: true
-}
-});
+// ==================================================
+// PROFILE SCHEMA
+// ==================================================
 
-module.exports = mongoose.model("Profile", profileSchema);
+const profileSchema =
+  new mongoose.Schema(
+
+    {
+
+      // ==================================================
+      // USER REFERENCE
+      // ==================================================
+
+      user: {
+
+        type:
+          mongoose.Schema.Types.ObjectId,
+
+        ref: "User",
+
+        required: true,
+      },
+
+
+      // ==================================================
+      // PROFILE INFO
+      // ==================================================
+
+      bio: {
+
+        type: String,
+
+        default: "",
+      },
+
+      skills: {
+
+        type: String,
+
+        default: "",
+      },
+
+      expertise: {
+
+        type: String,
+
+        default: "",
+      },
+
+      phone: {
+
+        type: String,
+
+        default: "",
+      },
+
+      address: {
+
+        type: String,
+
+        default: "",
+      },
+
+
+      // ==================================================
+      // PROFILE VISIBILITY
+      // ==================================================
+
+      visibility: {
+
+        type: String,
+
+        enum: [
+          "public",
+          "private",
+        ],
+
+        default: "public",
+      },
+
+
+      // ==================================================
+      // PROFILE IMAGE
+      // ==================================================
+
+      profileImage: {
+
+        type: String,
+
+        default: "",
+      },
+
+    },
+
+    {
+
+      timestamps: true,
+    }
+  );
+
+
+// ==================================================
+// EXPORT MODEL
+// ==================================================
+
+module.exports =
+  mongoose.model(
+    "Profile",
+    profileSchema
+  );

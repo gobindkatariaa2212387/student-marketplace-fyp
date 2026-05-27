@@ -1,185 +1,490 @@
 const express = require("express");
+
 const router = express.Router();
-const User = require("../models/User");
-const bcrypt = require("bcrypt");
+
 const jwt = require("jsonwebtoken");
-const sendEmail = require("../utils/sendEmail");
+
+const crypto = require("crypto");
+
+const User = require("../models/User");
+
+const sendEmail =
+  require("../utils/sendEmail");
 
 
-// ================= REGISTER =================
-router.post("/register", async (req, res) => {
-  try {
-    const { name, email, password } = req.body;
+// ==================================================
+// GENERATE JWT TOKEN
+// ==================================================
 
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(400).json({ message: "User already exists" });
+const generateToken = (id) => {
+
+  return jwt.sign(
+
+    { userId: id },
+
+    process.env.JWT_SECRET,
+
+    {
+      expiresIn: "7d",
     }
+  );
+};
 
-    const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = new User({
-      name,
-      email,
-      password: hashedPassword,
-      isVerified: true
-    });
+// ==================================================
+// REGISTER USER
+// ==================================================
 
-    await user.save();
+router.post(
+
+  "/register",
+
+  async (req, res) => {
+
     try {
-  await Activity.create({
-    user: user._id,
-    action: "User registered"
-  });
-} catch (err) {
-  console.log("Activity error:", err.message);
-}
-    const Activity = require("../models/Activity");
 
-await Activity.create({
-  user: user._id,
-  action: "User registered"
-});
-    const token = jwt.sign(
-      { email: user.email },
-      "secretkey123",
-      { expiresIn: "1d" }
-    );
-
-    const verifyUrl = `http://localhost:5000/api/auth/verify/${token}`;
-await sendEmail(user.email, "Email Verification", verifyUrl);
-
-    res.json({
-      message: "Registration successful."
-    });
-
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
+      const {
+        name,
+        email,
+        password,
+      } = req.body;
 
 
-// ================= VERIFY EMAIL =================
-router.get("/verify/:token", async (req, res) => {
-  try {
-    const decoded = jwt.verify(req.params.token, "secretkey123");
+      // ==================================================
+      // CHECK EXISTING USER
+      // ==================================================
 
-    await User.updateOne(
-      { email: decoded.email },
-      { isVerified: true }
-    );
+      const userExists =
+        await User.findOne({
+          email,
+        });
 
-    res.send("Email verified successfully");
+      if (userExists) {
 
-  } catch (err) {
-    res.send("Invalid or expired token");
-  }
-});
+        return res.status(400).json({
 
-// ================= LOGIN =================
-const Activity = require("../models/Activity");
+          success: false,
 
-router.post("/login", async (req, res) => {
-  try {
-    const { email, password } = req.body;
+          message:
+            "User already exists",
+        });
+      }
 
-    // 🔍 find user first
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(400).json({ message: "User not found" });
-    }
 
-    if (!user.isVerified) {
-      return res.status(400).json({ message: "Please verify your email first" });
-    }
+      // ==================================================
+      // ADMIN EMAIL
+      // ==================================================
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(400).json({ message: "Invalid password" });
-    }
+      const adminEmail =
+        "goutamkataria500@gmail.com";
 
-    // 🔐 generate token
-    const token = jwt.sign(
-      { userId: user._id, role: user.role, email: user.email },
-      "secretkey123",
-      { expiresIn: "1h" }
-    );
 
-    // 🔥 LOG ACTIVITY (AFTER user exists)
-    try {
-      await Activity.create({
-        user: user._id,
-        action: "User logged in"
+      // ==================================================
+      // CREATE USER
+      // ==================================================
+
+      const newUser =
+        await User.create({
+
+          name,
+
+          email,
+
+          password,
+
+          role:
+            email === adminEmail
+              ? "admin"
+              : "student",
+
+          isApproved:
+            email === adminEmail
+              ? true
+              : false,
+
+          isBlocked: false,
+
+          isVerified: false,
+        });
+
+
+      // ==================================================
+      // SEND EMAIL TO ADMIN ONLY
+      // ==================================================
+
+      if (email !== adminEmail) {
+
+        const message = `
+
+New Student Registration Request
+
+Name: ${name}
+
+Email: ${email}
+
+Please login to admin dashboard and approve this account.
+
+`;
+
+        await sendEmail({
+
+          email:
+            adminEmail,
+
+          subject:
+            "New Student Registration",
+
+          message,
+        });
+      }
+
+
+      // ==================================================
+      // RESPONSE
+      // ==================================================
+
+      return res.status(201).json({
+
+        success: true,
+
+        message:
+
+          email === adminEmail
+
+            ? "Admin account created successfully"
+
+            : "Registration submitted. Waiting for admin approval.",
+
+        user: {
+
+          _id:
+            newUser._id,
+
+          name:
+            newUser.name,
+
+          email:
+            newUser.email,
+
+          role:
+            newUser.role,
+
+          isApproved:
+            newUser.isApproved,
+        },
       });
-    } catch (err) {
-      console.log("Activity log error:", err.message);
+
+    } catch (error) {
+
+      console.log(error);
+
+      return res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
     }
-
-    res.json({
-      message: "Login successful",
-      token: token,
-      userId: user._id
-    });
-
-  } catch (err) {
-    console.log("LOGIN ERROR:", err.message);
-    res.status(500).json({ error: err.message });
   }
-});
 
-// ================= FORGOT PASSWORD =================
-router.post("/forgot-password", async (req, res) => {
-  try {
-    const { email } = req.body;
+);
 
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(400).json({ message: "User not found" });
+
+// ==================================================
+// LOGIN USER
+// ==================================================
+
+router.post(
+
+  "/login",
+
+  async (req, res) => {
+
+    try {
+
+      const {
+        email,
+        password,
+      } = req.body;
+
+
+      const user =
+        await User.findOne({
+          email,
+        });
+
+      if (!user) {
+
+        return res.status(400).json({
+
+          success: false,
+
+          message:
+            "Invalid email or password",
+        });
+      }
+
+
+      if (user.isBlocked) {
+
+        return res.status(403).json({
+
+          success: false,
+
+          message:
+            "Your account has been blocked by admin",
+        });
+      }
+
+
+      if (!user.isApproved) {
+
+        return res.status(401).json({
+
+          success: false,
+
+          message:
+            "Waiting for admin approval",
+        });
+      }
+
+
+      const isMatch =
+        await user.matchPassword(
+          password
+        );
+
+      if (!isMatch) {
+
+        return res.status(400).json({
+
+          success: false,
+
+          message:
+            "Invalid email or password",
+        });
+      }
+
+
+      const token =
+        generateToken(user._id);
+
+
+      return res.status(200).json({
+
+        success: true,
+
+        message:
+          "Login successful",
+
+        token,
+
+        user: {
+
+          _id:
+            user._id,
+
+          name:
+            user.name,
+
+          email:
+            user.email,
+
+          role:
+            user.role,
+        },
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      return res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
     }
-
-    const token = jwt.sign(
-      { userId: user._id },
-      "secretkey123",
-      { expiresIn: "1h" }
-    );
-
-    const resetUrl = `http://localhost:3000/reset-password/${token}`;
-
-    console.log("Reset Link:", resetUrl);
-
-    await sendEmail(email, "Reset Your Password", resetUrl);
-
-    res.json({ message: "Password reset email sent" });
-
-  } catch (err) {
-    res.status(500).json({ error: err.message });
   }
-});
+
+);
 
 
-// ================= RESET PASSWORD =================
-router.post("/reset-password/:token", async (req, res) => {
-  console.log("RESET ROUTE HIT");
-  try {
-    const token = req.params.token;
+// ==================================================
+// FORGOT PASSWORD
+// ==================================================
 
-    if (!token || !req.body.password) {
-      return res.status(400).json({ message: "Missing token or password" });
+router.post(
+
+  "/forgot-password",
+
+  async (req, res) => {
+
+    try {
+
+      const user =
+        await User.findOne({
+
+          email:
+            req.body.email,
+        });
+
+      if (!user) {
+
+        return res.status(404).json({
+
+          success: false,
+
+          message:
+            "User not found",
+        });
+      }
+
+
+      const resetToken =
+        user.getResetPasswordToken();
+
+      await user.save({
+
+        validateBeforeSave: false,
+      });
+
+
+      const resetUrl =
+        `http://localhost:3000/reset-password/${resetToken}`;
+
+
+      const message = `
+
+Reset your password using this link:
+
+${resetUrl}
+
+`;
+
+
+      await sendEmail({
+
+        email:
+          user.email,
+
+        subject:
+          "Password Reset",
+
+        message,
+      });
+
+
+      return res.status(200).json({
+
+        success: true,
+
+        message:
+          "Password reset email sent",
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      return res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
     }
-
-    const decoded = jwt.verify(token, "secretkey123");
-
-    const hashedPassword = await bcrypt.hash(req.body.password, 10);
-
-    await User.findByIdAndUpdate(decoded.userId, {
-      password: hashedPassword
-    });
-
-    res.json({ message: "Password reset successful" });
-
-  } catch (err) {
-    console.log("JWT ERROR:", err.message);
-    res.status(400).json({ message: "Invalid or expired token" });
   }
-});
+
+);
+
+
+// ==================================================
+// RESET PASSWORD
+// ==================================================
+
+router.put(
+
+  "/reset-password/:token",
+
+  async (req, res) => {
+
+    try {
+
+      const resetPasswordToken =
+
+        crypto
+          .createHash("sha256")
+          .update(req.params.token)
+          .digest("hex");
+
+
+      const user =
+        await User.findOne({
+
+          resetPasswordToken,
+
+          resetPasswordExpire: {
+            $gt: Date.now(),
+          },
+        });
+
+
+      if (!user) {
+
+        return res.status(400).json({
+
+          success: false,
+
+          message:
+            "Invalid or expired token",
+        });
+      }
+
+
+      user.password =
+        req.body.password;
+
+      user.resetPasswordToken =
+        undefined;
+
+      user.resetPasswordExpire =
+        undefined;
+
+      await user.save();
+
+
+      return res.status(200).json({
+
+        success: true,
+
+        message:
+          "Password reset successful",
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      return res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
+    }
+  }
+
+);
+
+
+// ==================================================
+// EXPORT
+// ==================================================
+
 module.exports = router;

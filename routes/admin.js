@@ -1,96 +1,669 @@
 const express = require("express");
+
 const router = express.Router();
 
-const User = require("../models/User");
-const Settings = require("../models/Settings");
-const Complaint = require("../models/Complaint");   // ✅ FIX
-const Activity = require("../models/Activity");     // ✅ ADD
+const User =
+  require("../models/User");
 
-const adminMiddleware = require("../middleware/adminMiddleware");
+const Service =
+  require("../models/Service");
 
+const Complaint =
+  require("../models/Complaint");
 
-// ================= SETTINGS =================
+const Notification =
+  require("../models/Notification");
 
-// GET SETTINGS
-router.get("/settings", adminMiddleware, async (req, res) => {
-  let settings = await Settings.findOne();
-
-  if (!settings) {
-    settings = await Settings.create({});
-  }
-
-  res.json(settings);
-});
-
-// UPDATE SETTINGS
-router.put("/settings", adminMiddleware, async (req, res) => {
-  let settings = await Settings.findOne();
-
-  if (!settings) {
-    settings = await Settings.create({});
-  }
-
-  settings.platformEnabled = req.body.platformEnabled;
-  await settings.save();
-
-  res.json({ message: "Settings updated", settings });
-});
+const Booking =
+  require("../models/Booking");
 
 
-// ================= USERS =================
-
+// ===================================================
 // GET ALL USERS
-router.get("/users", adminMiddleware, async (req, res) => {
-  const users = await User.find().select("-password");
-  res.json(users);
-});
+// ===================================================
 
+router.get(
+
+  "/users",
+
+  async (req, res) => {
+
+    try {
+
+      const users =
+        await User.find().sort({
+
+          createdAt: -1,
+        });
+
+      res.json({
+
+        success: true,
+
+        users,
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      res.status(500).json({
+
+        success: false,
+
+        message:
+          "Server Error",
+      });
+    }
+  }
+);
+
+
+// ===================================================
+// APPROVE USER
+// ===================================================
+
+router.put(
+
+  "/users/approve/:id",
+
+  async (req, res) => {
+
+    try {
+
+      const user =
+        await User.findById(
+          req.params.id
+        );
+
+      if (!user) {
+
+        return res.status(404).json({
+
+          success: false,
+
+          message:
+            "User not found",
+        });
+      }
+
+
+      // ===================================================
+      // APPROVE USER
+      // ===================================================
+
+      user.isApproved =
+        true;
+
+      await user.save();
+
+
+      // ===================================================
+      // SEND NOTIFICATION
+      // ===================================================
+
+      await Notification.create({
+
+        user:
+          user._id,
+
+        title:
+          "Account Approved",
+
+        message:
+          "Your account has been approved by admin",
+
+        type:
+          "account",
+      });
+
+
+      // ===================================================
+      // RESPONSE
+      // ===================================================
+
+      res.json({
+
+        success: true,
+
+        message:
+          "User approved successfully",
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
+    }
+  }
+);
+
+
+// ===================================================
+// BLOCK / UNBLOCK USER
+// ===================================================
+
+router.put(
+
+  "/users/block/:id",
+
+  async (req, res) => {
+
+    try {
+
+      const user =
+        await User.findById(
+          req.params.id
+        );
+
+      if (!user) {
+
+        return res.status(404).json({
+
+          success: false,
+
+          message:
+            "User not found",
+        });
+      }
+
+      user.isBlocked =
+        !user.isBlocked;
+
+      await user.save();
+
+
+      // ===================================================
+      // NOTIFICATION
+      // ===================================================
+
+      await Notification.create({
+
+        user:
+          user._id,
+
+        title:
+
+          user.isBlocked
+
+            ? "Account Blocked"
+
+            : "Account Unblocked",
+
+        message:
+
+          user.isBlocked
+
+            ? "Your account has been blocked by admin"
+
+            : "Your account has been unblocked by admin",
+
+        type:
+          "account",
+      });
+
+
+      res.json({
+
+        success: true,
+
+        message:
+
+          user.isBlocked
+
+            ? "User Blocked"
+
+            : "User Unblocked",
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
+    }
+  }
+);
+
+
+// ===================================================
 // DELETE USER
-router.delete("/user/:id", adminMiddleware, async (req, res) => {
-  await User.findByIdAndDelete(req.params.id);
-  res.json({ message: "User deleted" });
-});
+// ===================================================
 
+router.delete(
 
-// ================= COMPLAINTS =================
+  "/users/:id",
 
-// GET ALL COMPLAINTS (ADMIN ONLY)
-router.get("/complaints", adminMiddleware, async (req, res) => {
-  try {
-    const complaints = await Complaint.find()
-      .populate("user", "email")
-      .sort({ createdAt: -1 });
+  async (req, res) => {
 
-    res.json(complaints);
-  } catch (err) {
-    res.status(500).json({ message: "Error fetching complaints" });
+    try {
+
+      await User.findByIdAndDelete(
+        req.params.id
+      );
+
+      res.json({
+
+        success: true,
+
+        message:
+          "User Deleted",
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
+    }
   }
-});
+);
 
-// DELETE COMPLAINT
-router.delete("/complaints/:id", adminMiddleware, async (req, res) => {
-  try {
-    await Complaint.findByIdAndDelete(req.params.id);
-    res.json({ message: "Complaint deleted" });
-  } catch (err) {
-    res.status(500).json({ message: "Error deleting complaint" });
+
+// ===================================================
+// GET ALL SERVICES
+// ===================================================
+
+router.get(
+
+  "/services",
+
+  async (req, res) => {
+
+    try {
+
+      const services =
+        await Service.find()
+
+          .populate(
+            "user",
+            "name email"
+          )
+
+          .sort({
+            createdAt: -1,
+          });
+
+      res.json({
+
+        success: true,
+
+        services,
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
+    }
   }
-});
+);
 
 
-// ================= ACTIVITY =================
+// ===================================================
+// APPROVE SERVICE
+// ===================================================
 
-// GET ALL ACTIVITY (ADMIN ONLY)
-router.get("/activity", adminMiddleware, async (req, res) => {
-  try {
-    const activities = await Activity.find()
-      .sort({ createdAt: -1 });
+router.put(
 
-    res.json(activities);
-  } catch (err) {
-    res.status(500).json({ message: "Error fetching activity" });
+  "/services/approve/:id",
+
+  async (req, res) => {
+
+    try {
+
+      const service =
+        await Service.findById(
+          req.params.id
+        );
+
+      if (!service) {
+
+        return res.status(404).json({
+
+          success: false,
+
+          message:
+            "Service not found",
+        });
+      }
+
+
+      // ===================================================
+      // UPDATE STATUS
+      // ===================================================
+
+      service.status =
+        "Approved";
+
+      service.isActive =
+        true;
+
+      await service.save();
+
+
+      // ===================================================
+      // OWNER NOTIFICATION
+      // ===================================================
+
+      if (service.user) {
+
+        await Notification.create({
+
+          user:
+            service.user,
+
+          title:
+            "Service Approved",
+
+          message:
+            `${service.title} has been approved by admin`,
+
+          type:
+            "service",
+        });
+      }
+
+
+      // ===================================================
+      // RESPONSE
+      // ===================================================
+
+      res.json({
+
+        success: true,
+
+        message:
+          "Service Approved Successfully",
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
+    }
   }
-});
+);
 
+
+// ===================================================
+// REJECT SERVICE
+// ===================================================
+
+router.put(
+
+  "/services/reject/:id",
+
+  async (req, res) => {
+
+    try {
+
+      const service =
+        await Service.findById(
+          req.params.id
+        );
+
+      if (!service) {
+
+        return res.status(404).json({
+
+          success: false,
+
+          message:
+            "Service not found",
+        });
+      }
+
+
+      // ===================================================
+      // UPDATE STATUS
+      // ===================================================
+
+      service.status =
+        "Rejected";
+
+      service.isActive =
+        false;
+
+      await service.save();
+
+
+      // ===================================================
+      // OWNER NOTIFICATION
+      // ===================================================
+
+      if (service.user) {
+
+        await Notification.create({
+
+          user:
+            service.user,
+
+          title:
+            "Service Rejected",
+
+          message:
+            `${service.title} has been rejected by admin`,
+
+          type:
+            "service",
+        });
+      }
+
+
+      // ===================================================
+      // RESPONSE
+      // ===================================================
+
+      res.json({
+
+        success: true,
+
+        message:
+          "Service Rejected Successfully",
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
+    }
+  }
+);
+
+
+// ===================================================
+// ADMIN BOOKINGS
+// ===================================================
+
+router.get(
+
+  "/bookings",
+
+  async (req, res) => {
+
+    try {
+
+      const bookings =
+        await Booking.find()
+
+          .populate(
+            "buyer",
+            "name email"
+          )
+
+          .populate(
+            "provider",
+            "name email"
+          )
+
+          .populate(
+            "service",
+            "title price"
+          )
+
+          .sort({
+            createdAt: -1,
+          });
+
+      res.json({
+
+        success: true,
+
+        bookings,
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
+    }
+  }
+);
+
+
+// ===================================================
+// ANALYTICS
+// ===================================================
+
+router.get(
+
+  "/analytics",
+
+  async (req, res) => {
+
+    try {
+
+      const totalUsers =
+        await User.countDocuments();
+
+      const blockedUsers =
+        await User.countDocuments({
+
+          isBlocked: true,
+        });
+
+      const totalServices =
+        await Service.countDocuments();
+
+      const approvedServices =
+        await Service.countDocuments({
+
+          status: "Approved",
+        });
+
+      const pendingServices =
+        await Service.countDocuments({
+
+          status: "Pending",
+        });
+
+      const rejectedServices =
+        await Service.countDocuments({
+
+          status: "Rejected",
+        });
+
+      const totalComplaints =
+        await Complaint.countDocuments();
+
+      const totalNotifications =
+        await Notification.countDocuments();
+
+      const totalBookings =
+        await Booking.countDocuments();
+
+      res.json({
+
+        success: true,
+
+        analytics: {
+
+          totalUsers,
+
+          blockedUsers,
+
+          totalServices,
+
+          approvedServices,
+
+          pendingServices,
+
+          rejectedServices,
+
+          totalComplaints,
+
+          totalNotifications,
+
+          totalBookings,
+        },
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      res.status(500).json({
+
+        success: false,
+
+        message:
+          error.message,
+      });
+    }
+  }
+);
+
+
+// ===================================================
+// EXPORT
+// ===================================================
 
 module.exports = router;

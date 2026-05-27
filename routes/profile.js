@@ -1,65 +1,270 @@
 const express = require("express");
+
 const router = express.Router();
-const Profile = require("../models/Profile");
-const upload = require("../utils/upload");
-const authMiddleware = require("../middleware/authMiddleware");
-const Activity = require("../models/Activity");
+
+const Profile =
+  require("../models/profile");
+
+const User =
+  require("../models/User");
+
+const authMiddleware =
+  require("../middleware/authMiddleware");
+
+const upload =
+  require("../middleware/uploadMiddleware");
 
 
-// ================= CREATE OR UPDATE PROFILE =================
-router.post("/", authMiddleware, upload.single("profileImage"), async (req, res) => {
-  try {
-    const { name, bio, skills, isPublic } = req.body;
+// ===================================================
+// CREATE OR UPDATE PROFILE
+// ===================================================
 
-    const updateData = {
-      name,
-      bio,
-      skills: skills ? skills.split(",") : [],
-      isPublic: isPublic === "true"
-    };
+router.post(
 
-    if (req.file) {
-      updateData.profileImage = req.file.path;
-    }
+  "/",
 
-    const profile = await Profile.findOneAndUpdate(
-      { user: req.user.userId },
-      updateData,
-      {
-        new: true,
-        upsert: true // 🔥 creates if not exists
+  authMiddleware,
+
+  upload.single("profileImage"),
+
+  async (req, res) => {
+
+    try {
+
+      const {
+        bio,
+        skills,
+        expertise,
+        phone,
+        address,
+        visibility,
+      } = req.body;
+
+
+      // ===================================================
+      // FIND PROFILE
+      // ===================================================
+
+      let profile =
+        await Profile.findOne({
+
+          user:
+            req.user.userId,
+
+        });
+
+
+      // ===================================================
+      // UPDATE PROFILE
+      // ===================================================
+
+      if (profile) {
+
+        profile.bio = bio;
+
+        profile.skills = skills;
+
+        profile.expertise =
+          expertise;
+
+        profile.phone = phone;
+
+        profile.address =
+          address;
+
+        profile.visibility =
+          visibility;
+
+
+        // ===================================================
+        // PROFILE IMAGE
+        // ===================================================
+
+        if (req.file) {
+
+          profile.profileImage =
+            `/uploads/${req.file.filename}`;
+        }
+
+
+        await profile.save();
+
+        return res.status(200).json({
+
+          success: true,
+
+          message:
+            "Profile updated successfully",
+
+          profile,
+        });
       }
-    );
-
-    // Activity log
-    await Activity.create({
-      user: req.user.userId,
-      action: "Profile created/updated"
-    });
-
-    res.json(profile);
-
-  } catch (err) {
-    console.log(err);
-    res.status(500).json({ error: err.message });
-  }
-});
 
 
-// ================= GET MY PROFILE =================
-router.get("/", authMiddleware, async (req, res) => {
-  try {
-    const profile = await Profile.findOne({ user: req.user.userId });
+      // ===================================================
+      // CREATE PROFILE
+      // ===================================================
 
-    if (!profile) {
-      return res.status(404).json({ message: "Profile not found" });
+      profile =
+        await Profile.create({
+
+          user:
+            req.user.userId,
+
+          bio,
+
+          skills,
+
+          expertise,
+
+          phone,
+
+          address,
+
+          visibility,
+
+          profileImage:
+
+            req.file
+
+              ? `/uploads/${req.file.filename}`
+
+              : "",
+        });
+
+
+      return res.status(201).json({
+
+        success: true,
+
+        message:
+          "Profile created successfully",
+
+        profile,
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      return res.status(500).json({
+
+        success: false,
+
+        message:
+          "Server Error",
+      });
     }
-
-    res.json(profile);
-
-  } catch (err) {
-    res.status(500).json({ error: err.message });
   }
-});
+
+);
+
+
+// ===================================================
+// GET PROFILE
+// ===================================================
+
+router.get(
+
+  "/",
+
+  authMiddleware,
+
+  async (req, res) => {
+
+    try {
+
+      // ===================================================
+      // FIND PROFILE
+      // ===================================================
+
+      const profile =
+        await Profile.findOne({
+
+          user:
+            req.user.userId,
+
+        });
+
+
+      // ===================================================
+      // FIND USER
+      // ===================================================
+
+      const user =
+        await User.findById(
+
+          req.user.userId
+
+        ).select(
+
+          "-password"
+        );
+
+
+      // ===================================================
+      // PROFILE NOT FOUND
+      // ===================================================
+
+      if (!profile) {
+
+        return res.status(404).json({
+
+          success: false,
+
+          message:
+            "Profile not found",
+        });
+      }
+
+
+      // ===================================================
+      // SUCCESS RESPONSE
+      // ===================================================
+
+      return res.status(200).json({
+
+        success: true,
+
+        profile,
+
+        user: {
+
+          _id:
+            user._id,
+
+          name:
+            user.name,
+
+          email:
+            user.email,
+
+          role:
+            user.role,
+
+          isApproved:
+            user.isApproved,
+
+          isBlocked:
+            user.isBlocked,
+        },
+      });
+
+    } catch (error) {
+
+      console.log(error);
+
+      return res.status(500).json({
+
+        success: false,
+
+        message:
+          "Server Error",
+      });
+    }
+  }
+
+);
+
 
 module.exports = router;

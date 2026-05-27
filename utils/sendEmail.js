@@ -1,26 +1,43 @@
 const nodemailer = require("nodemailer");
 
-const sendEmail = async (email, subject, url) => {
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: "kashifmarri44@gmail.com",
-      pass: "ufihaszoyqmzhlnv"
-    }
-  });
+const sendEmail = async (
+  options
+) => {
 
-  await transporter.sendMail({
-    from: "kashifmarri44@gmail.com",
-    to: email,
-    subject: subject,
-    html: `
-      <h3>${subject}</h3>
-      <p>Click the link below:</p>
-      <a href="${url}">${url}</a>
-    `
-  });
+  const transporter =
+    nodemailer.createTransport({
 
-  console.log("Email sent:", url);
+      service: "gmail",
+
+      auth: {
+
+        user:
+          process.env.EMAIL_USER,
+
+        pass:
+          process.env.EMAIL_PASS,
+      },
+    });
+
+  const mailOptions = {
+
+    from:
+      process.env.EMAIL_USER,
+
+    to:
+      options.email,
+
+    subject:
+      options.subject,
+
+    html:
+      options.message,
+  };
+
+  await transporter.sendMail(
+    mailOptions
+  );
 };
 
-module.exports = sendEmail;
+module.exports =
+  sendEmail;
