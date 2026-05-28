@@ -1,22 +1,88 @@
-Here are the first three Modules of our Project 
-these are the first three modules of my Project Digital Local Marketplace For Student Services 
-Module 1 
-Registration and Identity
- 1) Student Account registration
- 2) Secure login system
- 3) Email Verification
- 4) Password Recovery
- 5) Session Management
- Module 2
- User Profile Management 
-1) Create and Edit Profile 
-2) Add skills and Expertise 
-3) Upload Profile Images
-4) Manage provider Information 
-5) Control Profile Visibility 
-Module 3 Administrative Control System
- 1 ) Manage User Accounts
- 2)Approve or remove services
- 3) Handle User Complaints
- 4) Monitor Platform Activity 
-5) Configure System Settings
+# Student Marketplace
+
+A full-stack MERN (MongoDB, Express.js, React.js, Node.js) based Final Year Project developed for students to offer and discover digital services online.
+
+The platform allows students to create service listings, manage bookings, communicate with users through notifications, and provides an admin dashboard for complete platform management.
+
+---
+
+# 🚀 Features
+
+## 👤 User Registration and Identity
+- Student account registration
+- Secure JWT authentication
+- Login and logout system
+- Password recovery via email
+- Admin approval system
+- Session management
+- Role-based access (Student/Admin)
+
+---
+
+## 👨‍🎓 User Profile Management
+- Create and edit profile
+- Upload profile image
+- Add skills and expertise
+- Manage provider information
+- Profile visibility management
+
+---
+
+## 🛠️ Service Listing Management
+- Create service listings
+- Upload service images
+- Set service pricing
+- Edit service details
+- Delete services
+- Activate/deactivate services
+- Service approval system
+
+---
+
+## 🔍 Service Discovery and Search
+- Browse all services
+- Category filtering
+- Keyword search
+- Popular services
+- Recommended services
+- Service details page
+
+---
+
+## 📦 Booking System
+- Create bookings
+- Manage buyer bookings
+- Manage provider bookings
+- Booking status updates
+- Payment status management
+
+---
+
+## 🔔 Notification System
+- Booking notifications
+- Service approval notifications
+- Account approval notifications
+- Payment updates
+- Admin notifications
+- Notification unread counter
+
+---
+
+## 🛡️ Administrative Control System
+- Admin dashboard
+- Manage users
+- Approve/block users
+- Delete users
+- Approve/reject services
+- Handle complaints
+- Monitor analytics
+- Platform activity monitoring
+
+---
+
+## 📝 Complaint Management
+- Submit complaints
+- Admin complaint dashboard
+- Complaint handling system
+
+---
